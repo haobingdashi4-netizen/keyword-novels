@@ -3,7 +3,13 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { keywords, genre } = req.body;
+  const { keywords, genre, password } = req.body;
+
+  // 合言葉のチェック
+  if (!process.env.SITE_PASSWORD || password !== process.env.SITE_PASSWORD) {
+    return res.status(401).json({ error: '合言葉が違います' });
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
