@@ -19,7 +19,7 @@
 <body>
   <div class="container">
     <h1>📖 キーワードから物語をつくる</h1>
-   
+  
     <label>入れてほしいキーワード（3つまで・カンマ区切り）</label>
     <input type="text" id="keywords" placeholder="例：雨の日の古書店、壊れた懐中時計、記憶を売る男">
 
@@ -32,6 +32,9 @@
       <option value="クスッと笑えるコメディ">クスッと笑えるコメディ</option>
     </select>
 
+    <label>合言葉</label>
+    <input type="password" id="password" placeholder="合言葉を入力してください">
+
     <button id="generateBtn" onclick="generateNovel()">小説を生成する</button>
     <div id="loading" class="loading">物語を執筆しています...（10〜20秒ほどかかります）</div>
     <div id="result"></div>
@@ -41,12 +44,18 @@
     async function generateNovel() {
       const keywords = document.getElementById('keywords').value.trim();
       const genre = document.getElementById('genre').value;
+      const password = document.getElementById('password').value;
       const btn = document.getElementById('generateBtn');
       const loading = document.getElementById('loading');
       const resultDiv = document.getElementById('result');
 
       if (!keywords) {
         alert("キーワードを入力してください！");
+        return;
+      }
+
+      if (!password) {
+        alert("合言葉を入力してください！");
         return;
       }
 
@@ -58,10 +67,10 @@
         const response = await fetch('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ keywords, genre })
+          body: JSON.stringify({ keywords, genre, password })
         });
         const data = await response.json();
-       
+      
         if (data.novel) {
           resultDiv.textContent = data.novel;
           resultDiv.style.display = "block";
