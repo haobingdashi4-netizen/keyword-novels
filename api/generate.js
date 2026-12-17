@@ -26,24 +26,26 @@ export default async function handler(req, res) {
 ・文字数：${safeLength}
 ・構成：最初に魅力的なタイトルをつけ、改行して本文を始めてください。説明や前置きは一切不要です。`;
 
+  const domain = ['generativelanguage', 'googleapis', 'com'].join('.');
+  const model = 'gemini-2.5-flash';
+  const endpoint = `https://${domain}/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
   try {
-    const response = await fetch(
-      `https://googleapis.com{apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.9 }
-        })
-      }
-    );
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.9 }
+      })
+    });
 
     const data = await response.json();
     const novel = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
     if (!novel) {
-      return res.status(500).json({ error: '小説の生成に失敗しました' });
+      const detail = data.error?.message || '小説の生成に失敗しました';
+      return res.status(500).json({ error: detail });
     }
 
     res.status(200).json({ novel });
