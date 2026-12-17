@@ -27,7 +27,7 @@ export default async function handler(req, res) {
 ・構成：最初に魅力的なタイトルをつけ、改行して本文を始めてください。説明や前置きは一切不要です。`;
 
   const domain = ['generativelanguage', 'googleapis', 'com'].join('.');
-  const model = 'gemini-2.5-flash';
+  const model = 'gemini-3.5-flash-lite';
   const endpoint = `https://${domain}/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
   try {
