@@ -12,24 +12,47 @@
     input, select { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 1rem; }
     button { width: 100%; padding: 12px; margin-top: 20px; background: #4a6b5d; color: #fff; border: none; border-radius: 5px; font-size: 1rem; cursor: pointer; }
     button:disabled { background: #999; cursor: not-allowed; }
-    #result { margin-top: 30px; padding: 20px; background: #faf9f6; border-left: 4px solid #4a6b5d; line-height: 1.9; white-space: pre-wrap; display: none; }
+    #resultArea { margin-top: 30px; display: none; }
+    #result { padding: 20px; background: #faf9f6; border-left: 4px solid #4a6b5d; line-height: 1.9; white-space: pre-wrap; }
+    .btns { display: flex; gap: 10px; margin-top: 12px; }
+    .btns button { margin-top: 0; background: #6b7d75; font-size: 0.9rem; padding: 10px; }
     .loading { text-align: center; color: #666; margin-top: 20px; display: none; }
+    #customGenreArea { display: none; margin-top: 8px; }
+    .hist-head { display: flex; justify-content: space-between; align-items: center; margin-top: 35px; border-bottom: 1px solid #e0d8c8; padding-bottom: 6px; }
+    .hist-head h2 { margin: 0; font-size: 1.1rem; }
+    .clear-btn { width: auto; margin: 0; padding: 5px 10px; font-size: 0.8rem; background: #a85a5a; }
+    .hist-item { background: #faf9f6; border: 1px solid #e0d8c8; border-radius: 6px; padding: 12px; margin-top: 10px; }
+    .hist-title { font-weight: bold; cursor: pointer; color: #2c4c3e; }
+    .hist-meta { font-size: 0.8rem; color: #777; margin-top: 4px; }
+    .hist-acts { display: flex; gap: 8px; margin-top: 8px; }
+    .hist-acts button { margin: 0; padding: 5px 10px; font-size: 0.8rem; background: #6b7d75; }
+    .hist-acts button.del { background: #999; width: auto; }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>📖 キーワードから物語をつくる</h1>
-  
     <label>入れてほしいキーワード（3つまで・カンマ区切り）</label>
     <input type="text" id="keywords" placeholder="例：雨の日の古書店、壊れた懐中時計、記憶を売る男">
 
     <label>物語のジャンル・雰囲気</label>
-    <select id="genre">
+    <select id="genre" onchange="document.getElementById('customGenreArea').style.display=(this.value==='custom'?'block':'none')">
       <option value="切ないファンタジー">切ないファンタジー</option>
       <option value="心温まる日常系">心温まる日常系</option>
       <option value="少し不思議なミステリー">少し不思議なミステリー</option>
       <option value="SF・近未来">SF・近未来</option>
       <option value="クスッと笑えるコメディ">クスッと笑えるコメディ</option>
+      <option value="custom">その他（自分でジャンルを入力する）</option>
+    </select>
+    <div id="customGenreArea">
+      <input type="text" id="customGenre" placeholder="好きなジャンルや雰囲気を入力">
+    </div>
+
+    <label>物語の長さ（文字数）</label>
+    <select id="length">
+      <option value="400〜600文字程度">サクッと短め（約500文字）</option>
+      <option value="800〜1200文字程度" selected>標準（約1000文字）</option>
+      <option value="1800〜2200文字程度">じっくり長め（約2000文字）</option>
     </select>
 
     <label>合言葉</label>
@@ -37,45 +60,59 @@
 
     <button id="generateBtn" onclick="generateNovel()">小説を生成する</button>
     <div id="loading" class="loading">物語を執筆しています...（10〜20秒ほどかかります）</div>
-    <div id="result"></div>
+   
+    <div id="resultArea">
+      <div id="result"></div>
+      <div class="btns">
+        <button type="button" onclick="copyText(document.getElementById('result').textContent)">📋 コピーする</button>
+        <button type="button" onclick="saveText(document.getElementById('result').textContent)">💾 テキストで保存</button>
+      </div>
+    </div>
+
+    <div class="hist-head">
+      <h2>📚 過去の生成履歴</h2>
+      <button type="button" class="clear-btn" onclick="clearHist()">全削除</button>
+    </div>
+    <div id="historyList"></div>
   </div>
 
   <script>
+    const KEY = 'novel_hist_v1';
+    window.onload = renderHist;
+
     async function generateNovel() {
       const keywords = document.getElementById('keywords').value.trim();
-      const genre = document.getElementById('genre').value;
+      const gSel = document.getElementById('genre').value;
+      const genre = gSel === 'custom' ? document.getElementById('customGenre').value.trim() : gSel;
+      const length = document.getElementById('length').value;
       const password = document.getElementById('password').value;
       const btn = document.getElementById('generateBtn');
       const loading = document.getElementById('loading');
-      const resultDiv = document.getElementById('result');
+      const resArea = document.getElementById('resultArea');
+      const resDiv = document.getElementById('result');
 
-      if (!keywords) {
-        alert("キーワードを入力してください！");
-        return;
-      }
-
-      if (!password) {
-        alert("合言葉を入力してください！");
+      if (!keywords || !genre || !password) {
+        alert("キーワード・ジャンル・合言葉をすべて入力してください！");
         return;
       }
 
       btn.disabled = true;
       loading.style.display = "block";
-      resultDiv.style.display = "none";
+      resArea.style.display = "none";
 
       try {
-        const response = await fetch('/api/generate', {
+        const res = await fetch('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ keywords, genre, password })
+          body: JSON.stringify({ keywords, genre, length, password })
         });
-        const data = await response.json();
-      
+        const data = await res.json();
         if (data.novel) {
-          resultDiv.textContent = data.novel;
-          resultDiv.style.display = "block";
+          resDiv.textContent = data.novel;
+          resArea.style.display = "block";
+          addHist(data.novel, keywords, genre);
         } else {
-          alert("エラーが発生しました: " + (data.error || "生成失敗"));
+          alert("エラー: " + (data.error || "生成失敗"));
         }
       } catch (e) {
         alert("通信エラーが発生しました。");
@@ -83,6 +120,65 @@
         btn.disabled = false;
         loading.style.display = "none";
       }
+    }
+
+    function addHist(novel, keywords, genre) {
+      const list = JSON.parse(localStorage.getItem(KEY) || '[]');
+      const title = novel.split('\n')[0].trim() || '無題の物語';
+      const d = new Date();
+      const date = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+      list.unshift({ id: Date.now(), title, novel, keywords, genre, date });
+      if (list.length > 20) list.pop();
+      localStorage.setItem(KEY, JSON.stringify(list));
+      renderHist();
+    }
+
+    function renderHist() {
+      const box = document.getElementById('historyList');
+      const list = JSON.parse(localStorage.getItem(KEY) || '[]');
+      box.innerHTML = list.length ? '' : '<p style="color:#888;font-size:0.9rem;text-align:center;">履歴はまだありません</p>';
+      list.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'hist-item';
+        div.innerHTML = `<div class="hist-title">📖 ${item.title}</div><div class="hist-meta">${item.date} ｜ ${item.genre} ｜ ${item.keywords}</div>`;
+        const acts = document.createElement('div');
+        acts.className = 'hist-acts';
+        const b1 = document.createElement('button'); b1.textContent = '表示'; b1.onclick = () => showNovel(item.novel);
+        const b2 = document.createElement('button'); b2.textContent = '💾 保存'; b2.onclick = () => saveText(item.novel);
+        const b3 = document.createElement('button'); b3.textContent = '削除'; b3.className = 'del'; b3.onclick = () => delHist(item.id);
+        acts.append(b1, b2, b3);
+        div.appendChild(acts);
+        box.appendChild(div);
+      });
+    }
+
+    function showNovel(text) {
+      document.getElementById('result').textContent = text;
+      const area = document.getElementById('resultArea');
+      area.style.display = 'block';
+      area.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function delHist(id) {
+      const list = JSON.parse(localStorage.getItem(KEY) || '[]').filter(i => i.id !== id);
+      localStorage.setItem(KEY, JSON.stringify(list));
+      renderHist();
+    }
+
+    function clearHist() {
+      if (confirm('履歴をすべて消しますか？')) { localStorage.removeItem(KEY); renderHist(); }
+    }
+
+    function copyText(text) {
+      navigator.clipboard.writeText(text).then(() => alert("コピーしました！"));
+    }
+
+    function saveText(text) {
+      const name = (text.split('\n')[0].replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 20) || '小説') + '.txt';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+      a.download = name;
+      a.click();
     }
   </script>
 </body>
